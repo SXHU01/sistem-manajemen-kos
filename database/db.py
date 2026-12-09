@@ -67,8 +67,8 @@ def buat_engine(db_url: str | None = None):
     )
 
 
-def buat_sesi(engine) -> sessionmaker:
-    return sessionmaker(bind=engine, expire_on_commit=False)
+  def buat_sesi(engine) -> sessionmaker:
+      return sessionmaker(bind=engine, expire_on_commit=False)
 
 
 # ----------------------------- Backup harian (FR-18) -----------------------------
