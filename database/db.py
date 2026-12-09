@@ -27,15 +27,44 @@ DB_FILE = os.path.join(DATA_DIR, "kosmanage.db")
 
 
 def buat_engine(db_url: str | None = None):
-    """Engine SQLite. Untuk mode memory (unit test) memakai StaticPool satu koneksi."""
+    """
+    Membuat database engine.
+    - Lokal: SQLite
+    - Online: PostgreSQL (Neon)
+    - Unit test: SQLite in-memory dengan StaticPool
+    """
     if db_url is None:
+        db_url = (
+            st.secrets.get("DATABASE_URL")
+            if hasattr(st, "secrets")
+            else None
+        ) or os.getenv("DATABASE_URL")
+
+    # Jika DATABASE_URL tidak tersedia, gunakan SQLite lokal
+    if not db_url:
         os.makedirs(DATA_DIR, exist_ok=True)
         db_url = f"sqlite:///{DB_FILE}"
-    if db_url.endswith(":memory:"):
-        engine = create_engine(db_url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    else:
-        engine = create_engine(db_url, connect_args={"check_same_thread": False})
-    return engine
+
+    # Khusus SQLite
+    if db_url.startswith("sqlite"):
+        if db_url.endswith(":memory:"):
+            return create_engine(
+                db_url,
+                connect_args={"check_same_thread": False},
+                poolclass=StaticPool
+            )
+
+        return create_engine(
+            db_url,
+            connect_args={"check_same_thread": False}
+        )
+
+    # PostgreSQL (Neon)
+    return create_engine(
+        db_url,
+        pool_pre_ping=True,
+        pool_recycle=300
+    )
 
 
 def buat_sesi(engine) -> sessionmaker:
@@ -72,7 +101,7 @@ def seed_admin(sess: Session):
     """Admin tunggal dari environment variable, tidak dari kode (PRD keamanan)."""
     import bcrypt
     username = os.environ.get("KOSMANAGE_ADMIN_USER", "admin")
-    password = os.environ.get("KOSMANAGE_ADMIN_PASS", "kosmanage123")  # ganti lewat env di produksi
+    password = os.environ.get("KOSMANAGE_ADMIN_PASS", "admin123")  # ganti lewat env di produksi
     hash_ = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
     sess.add(M.Admin(username=username, password_hash=hash_))
 
